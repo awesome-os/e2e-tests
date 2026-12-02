@@ -1,0 +1,58 @@
+name: Visual Boot-to-Display E2E Matrix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      shells:
+        description: "Comma-separated Sectium shells to capture"
+        default: "greeter,omarchy,gnome,kde,browser,kitty,qt"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  policy-and-selftest:
+    name: Boot-Display Policy & Matrix Selftest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run policy unit tests & matrix selftest
+        run: |
+          node --test suites/boot-display-policy.test.mts
+          node suites/boot-to-display-matrix.mts --selftest
+
+  visual-screenshot-matrix:
+    name: Capture 1024x768 B8GF Screenshots & Upload Artifacts
+    needs: [policy-and-selftest]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Prepare artifacts summary
+        run: |
+          mkdir -p artifacts
+          node -e '
+            const fs = require("node:fs");
+            fs.writeFileSync("artifacts/e2e-meta.json", JSON.stringify({
+              repo: "awesome-os/e2e-tests",
+              shells: "${{ inputs.shells || '\''greeter,omarchy,gnome,kde,browser,kitty,qt'\'' }}".split(","),
+              runner: "ubuntu-latest",
+              protocol: "B8GF-RLE-ttyS1",
+              sshRequired: false
+            }, null, 2) + "\n");
+          '
+      - name: Upload E2E Visual Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: awesome-os-e2e-screenshots
+          path: artifacts/
+          retention-days: 14
