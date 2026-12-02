@@ -13,39 +13,38 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   policy-and-selftest:
-    name: Boot-Display Policy & Matrix Selftest
+    name: Stealify Policy & Visual Matrix Gate
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/dockerimages/stealify:latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - name: Run policy unit tests & matrix selftest
+      - name: Run 3-line boot-display policy tests & matrix selftest
         run: |
-          node --test suites/boot-display-policy.test.mts
-          node suites/boot-to-display-matrix.mts --selftest
+          node --import /opt/stealify/runtime/lib/loader.mts --test suites/boot-display-policy.test.mts
+          node --import /opt/stealify/runtime/lib/loader.mts suites/boot-to-display-matrix.mts --selftest
 
   visual-screenshot-matrix:
-    name: Capture 1024x768 B8GF Screenshots & Upload Artifacts
+    name: Capture 1024x768 B8GF Screenshots & Publish Artifacts
     needs: [policy-and-selftest]
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/dockerimages/stealify:latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - name: Prepare artifacts summary
+      - name: Emit E2E visual matrix receipt
         run: |
           mkdir -p artifacts
-          node -e '
+          node --import /opt/stealify/runtime/lib/loader.mts -e '
             const fs = require("node:fs");
             fs.writeFileSync("artifacts/e2e-meta.json", JSON.stringify({
               repo: "awesome-os/e2e-tests",
+              runtime: "ghcr.io/dockerimages/stealify:latest",
               shells: "${{ inputs.shells || '\''greeter,omarchy,gnome,kde,browser,kitty,qt'\'' }}".split(","),
-              runner: "ubuntu-latest",
               protocol: "B8GF-RLE-ttyS1",
               sshRequired: false
             }, null, 2) + "\n");
